@@ -1,0 +1,495 @@
+{
+  "schema_version": 1,
+  "tasks": [
+    {
+      "id": "M0-BOOTSTRAP",
+      "title": "Repository and toolchain",
+      "depends_on": [],
+      "specs": [
+        1,
+        22
+      ],
+      "acceptance_ids": [],
+      "scope": "Confirm module identity, Go patch, CI and evidence workflow. No product feature implementation.",
+      "completion": "Clean build/check under approved toolchain; verify CI action provenance, dependency lock and runner; human review."
+    },
+    {
+      "id": "M0-CORE-SPIKE",
+      "title": "Core and isolation feasibility",
+      "depends_on": [
+        "M0-BOOTSTRAP"
+      ],
+      "specs": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        22
+      ],
+      "acceptance_ids": [],
+      "scope": "Disposable proxy, policy parsing and atomic snapshot experiments; Linux internal network direct/redirect trap. Do not turn prototype into production code implicitly.",
+      "completion": "Report exact experiments, tested Linux image/runtime and limitations; demonstrate strict network feasibility or block strict M1 release."
+    },
+    {
+      "id": "M0-ADAPTER-SPIKES",
+      "title": "Later adapter feasibility",
+      "depends_on": [
+        "M0-BOOTSTRAP"
+      ],
+      "specs": [
+        8,
+        9,
+        10,
+        11,
+        13,
+        17,
+        22
+      ],
+      "acceptance_ids": [],
+      "scope": "Document eBPF/TLS, gRPC, Kafka, Pub/Sub, Cloud Run, Temporal feasibility; no cloud/privileged work without approval.",
+      "completion": "Evidence-backed feasibility summary, unsupported or untested cases explicitly marked; later qualification remains separate."
+    },
+    {
+      "id": "M0-GATE",
+      "title": "Approve M0 decisions and test seam",
+      "depends_on": [
+        "M0-CORE-SPIKE",
+        "M0-ADAPTER-SPIKES"
+      ],
+      "specs": [
+        1,
+        2,
+        22
+      ],
+      "acceptance_ids": [],
+      "scope": "Approve public seams, provisional toolchain, reference Linux profile and contracts.",
+      "completion": "Human decisions and approval recorded; critical blockers resolved; unresolved later-only research explicitly deferred."
+    },
+    {
+      "id": "M1-A",
+      "title": "Walking skeleton",
+      "depends_on": [
+        "M0-GATE"
+      ],
+      "specs": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        22
+      ],
+      "acceptance_ids": [
+        "AC01",
+        "AC02",
+        "AC03",
+        "AC04"
+      ],
+      "scope": "CLI and explicit bounded reverse proxy, approved policy, sanitized immutable snapshot and inspect.",
+      "completion": "AC01\u201304 pass with real product tests, reviewed public seam. No mock/replay or other protocol claims."
+    },
+    {
+      "id": "M1-B",
+      "title": "Strict HTTP reproduction",
+      "depends_on": [
+        "M1-A"
+      ],
+      "specs": [
+        2,
+        3,
+        5,
+        6,
+        7,
+        22
+      ],
+      "acceptance_ids": [
+        "AC05",
+        "AC06",
+        "AC07",
+        "AC08",
+        "AC09",
+        "AC10"
+      ],
+      "scope": "Canonical checkout, strict mocks, replay, assertions and JSON/JUnit report in actual isolated fixture.",
+      "completion": "AC05\u201310 pass including direct/redirect trap and separate fixture state; no unsupported strict-mode pass."
+    },
+    {
+      "id": "M1-C",
+      "title": "Failure and privacy hardening",
+      "depends_on": [
+        "M1-B"
+      ],
+      "specs": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        22
+      ],
+      "acceptance_ids": [
+        "AC11",
+        "AC12",
+        "AC13",
+        "AC14",
+        "AC15",
+        "AC16",
+        "AC17",
+        "AC18"
+      ],
+      "scope": "Truncation, canary secrets, crash, cancellation, cleanup, invalid config, concurrency, HTTP edge cases.",
+      "completion": "AC11\u201318 pass; race tests and parser fuzz smoke; evidence of actual crash and safety tests."
+    },
+    {
+      "id": "M1-D",
+      "title": "Local alpha qualification",
+      "depends_on": [
+        "M1-C"
+      ],
+      "specs": [
+        1,
+        2,
+        5,
+        7,
+        22
+      ],
+      "acceptance_ids": [
+        "AC19",
+        "AC20",
+        "AC21",
+        "AC22",
+        "AC23"
+      ],
+      "scope": "HTTPS reverse, HTTP forward and opaque CONNECT; report failure, quickstart, result precedence and CI.",
+      "completion": "AC19\u201323 plus regression AC01\u201318, reference isolation, current evidence and human release decision; no unattended release."
+    },
+    {
+      "id": "M2-SCHEMA",
+      "title": "Schema resolver subset",
+      "depends_on": [
+        "M1-D"
+      ],
+      "specs": [
+        14,
+        22
+      ],
+      "acceptance_ids": [],
+      "scope": "M2 schema resolution only, not database state/CDC.",
+      "completion": "Approved detailed slice tests; evidence for schema-supported and unavailable cases."
+    },
+    {
+      "id": "M2-GRPC",
+      "title": "Unary gRPC",
+      "depends_on": [
+        "M1-D"
+      ],
+      "specs": [
+        8,
+        22
+      ],
+      "acceptance_ids": [],
+      "scope": "Unary gRPC with HTTP/2 and descriptors; streaming later.",
+      "completion": "Qualified versions and public protocol success/failure evidence."
+    },
+    {
+      "id": "M2-KAFKA",
+      "title": "Kafka capture and replay",
+      "depends_on": [
+        "M1-D",
+        "M2-SCHEMA"
+      ],
+      "specs": [
+        9,
+        14,
+        22
+      ],
+      "acceptance_ids": [],
+      "scope": "Kafka record/replay, per-partition durable commits and isolated broker; real vs simulator capabilities.",
+      "completion": "Applicable SPEC-09 tests including ordering, crash/commit and broker isolation; real broker qualification declared separately."
+    },
+    {
+      "id": "M2-PUBSUB",
+      "title": "Pub/Sub capture and replay",
+      "depends_on": [
+        "M1-D",
+        "M2-SCHEMA"
+      ],
+      "specs": [
+        10,
+        14,
+        22
+      ],
+      "acceptance_ids": [],
+      "scope": "Push/pull scope, durable receipt before ack, emulator and separately approved cloud qualification.",
+      "completion": "Applicable SPEC-10 tests, delivery identity and retry; no emulator-based IAM/exactly-once claim."
+    },
+    {
+      "id": "M2-SDK",
+      "title": "SDK and OTel subset",
+      "depends_on": [
+        "M1-D"
+      ],
+      "specs": [
+        12,
+        22
+      ],
+      "acceptance_ids": [],
+      "scope": "HTTP/gRPC and messaging semantic instrumentation as supported; causal reconstruction later.",
+      "completion": "Applicable approved SDK tests and capture gap reporting."
+    },
+    {
+      "id": "M2-CLOUDRUN",
+      "title": "Basic Cloud Run profile",
+      "depends_on": [
+        "M2-PUBSUB",
+        "M1-D"
+      ],
+      "specs": [
+        17,
+        22
+      ],
+      "acceptance_ids": [],
+      "scope": "Explicit proxy/broker capture and minimal smoke; no eBPF.",
+      "completion": "Approved smoke evidence or explicitly unsupported/blocked; cloud deployment requires approval."
+    },
+    {
+      "id": "M2-GATE",
+      "title": "Distributed beta gate",
+      "depends_on": [
+        "M2-GRPC",
+        "M2-KAFKA",
+        "M2-PUBSUB",
+        "M2-SDK",
+        "M2-CLOUDRUN"
+      ],
+      "specs": [
+        22
+      ],
+      "acceptance_ids": [],
+      "scope": "Run M2 release gate from TRACEABILITY.",
+      "completion": "Independent review, integration regression evidence, documented capabilities; human acceptance."
+    },
+    {
+      "id": "M3-CAUSAL",
+      "title": "Causal graph and workflow assertions",
+      "depends_on": [
+        "M2-GATE"
+      ],
+      "specs": [
+        12,
+        7,
+        22
+      ],
+      "acceptance_ids": [],
+      "scope": "Evidence-based links, confidence, executable scenario DAG and asynchronous assertions.",
+      "completion": "Applicable SPEC-12 and 07 tests, correlation ambiguity and ordering evidence."
+    },
+    {
+      "id": "M3-TEMPORAL",
+      "title": "Temporal system-under-test",
+      "depends_on": [
+        "M3-CAUSAL"
+      ],
+      "specs": [
+        13,
+        22
+      ],
+      "acceptance_ids": [],
+      "scope": "Native compatibility replay and separate isolated fresh workflow execution/activity simulation.",
+      "completion": "SDK replay incompatibility demonstrated without activity execution; fresh workflow and privacy tests."
+    },
+    {
+      "id": "M3-GATE",
+      "title": "Workflow beta gate",
+      "depends_on": [
+        "M3-TEMPORAL"
+      ],
+      "specs": [
+        22
+      ],
+      "acceptance_ids": [],
+      "scope": "Verify M3 release gate.",
+      "completion": "Independent review and human acceptance."
+    },
+    {
+      "id": "M4-EBPF",
+      "title": "Qualified Linux eBPF/TLS",
+      "depends_on": [
+        "M3-GATE",
+        "M2-GRPC"
+      ],
+      "specs": [
+        11,
+        22
+      ],
+      "acceptance_ids": [],
+      "scope": "Qualified probe/runtime matrix, bounded events, loss and permissions.",
+      "completion": "Actual approved Linux kernel/runtime evidence; unsupported cases explicit."
+    },
+    {
+      "id": "M4-K8S",
+      "title": "Kubernetes and GKE",
+      "depends_on": [
+        "M4-EBPF"
+      ],
+      "specs": [
+        16,
+        22
+      ],
+      "acceptance_ids": [],
+      "scope": "Policy-managed capture and isolated test workloads.",
+      "completion": "Real cluster qualification, cleanup and isolation evidence."
+    },
+    {
+      "id": "M4-CLOUD",
+      "title": "Durable cloud deployment",
+      "depends_on": [
+        "M3-GATE",
+        "M2-CLOUDRUN"
+      ],
+      "specs": [
+        17,
+        22
+      ],
+      "acceptance_ids": [],
+      "scope": "Approved durable storage and lifecycle qualification.",
+      "completion": "Durable commit/ack and cloud isolation evidence; approved deployment."
+    },
+    {
+      "id": "M4-STORE",
+      "title": "Shared storage/API foundation",
+      "depends_on": [
+        "M4-K8S",
+        "M4-CLOUD"
+      ],
+      "specs": [
+        21,
+        22
+      ],
+      "acceptance_ids": [],
+      "scope": "Shared storage/metadata and scoped API subset; UI later.",
+      "completion": "Tenant isolation and lifecycle tests for scoped subset."
+    },
+    {
+      "id": "M4-GATE",
+      "title": "Cloud-native gate",
+      "depends_on": [
+        "M4-STORE"
+      ],
+      "specs": [
+        22
+      ],
+      "acceptance_ids": [],
+      "scope": "Verify M4 release gate.",
+      "completion": "Independent review and human acceptance."
+    },
+    {
+      "id": "M5-DIFF",
+      "title": "Differential replay",
+      "depends_on": [
+        "M4-GATE"
+      ],
+      "specs": [
+        15,
+        22
+      ],
+      "acceptance_ids": [],
+      "scope": "Comparable baseline/candidate runs with immutable inputs.",
+      "completion": "Regression attribution and comparable environment evidence."
+    },
+    {
+      "id": "M5-LOAD",
+      "title": "Load and resilience",
+      "depends_on": [
+        "M5-DIFF"
+      ],
+      "specs": [
+        18,
+        22
+      ],
+      "acceptance_ids": [],
+      "scope": "Bounded offered load, fault injection and cleanup; test environment only.",
+      "completion": "Measured workload evidence, abort limits and safety tests."
+    },
+    {
+      "id": "M5-CAMPAIGN",
+      "title": "Optional Temporal campaign orchestration",
+      "depends_on": [
+        "M4-GATE"
+      ],
+      "specs": [
+        19,
+        22
+      ],
+      "acceptance_ids": [],
+      "scope": "Opt-in durable orchestration; avoid dependency on Temporal SUT mode. Load campaigns additionally require M5-LOAD.",
+      "completion": "Durable retry, idempotency, cancellation and cleanup qualification; no default server dependency."
+    },
+    {
+      "id": "M5-MCP",
+      "title": "Scoped MCP integration",
+      "depends_on": [
+        "M4-GATE",
+        "M3-CAUSAL"
+      ],
+      "specs": [
+        20,
+        22
+      ],
+      "acceptance_ids": [],
+      "scope": "MCP subset only; no autonomous production actions or LLM pass/fail.",
+      "completion": "Authorization, untrusted content and bounded tool execution tests."
+    },
+    {
+      "id": "M5-UI",
+      "title": "Dashboard",
+      "depends_on": [
+        "M4-STORE",
+        "M4-GATE"
+      ],
+      "specs": [
+        21,
+        22
+      ],
+      "acceptance_ids": [],
+      "scope": "Thin UI over verified API, capability/evidence display.",
+      "completion": "Cross-interface semantics and scoped access tests."
+    },
+    {
+      "id": "M5-GATE",
+      "title": "Advanced release gate",
+      "depends_on": [
+        "M5-LOAD",
+        "M5-CAMPAIGN",
+        "M5-MCP",
+        "M5-UI"
+      ],
+      "specs": [
+        22
+      ],
+      "acceptance_ids": [],
+      "scope": "Verify M5 release gate and optional runtime semantics.",
+      "completion": "Independent review, measured benchmarks and human approval; optional orchestration not mandatory for users."
+    },
+    {
+      "id": "M6-PLAN",
+      "title": "Extension specifications",
+      "depends_on": [
+        "M5-GATE"
+      ],
+      "specs": [
+        8,
+        14,
+        17,
+        20,
+        22
+      ],
+      "acceptance_ids": [],
+      "scope": "Plan streaming, database/CDC, cloud, interoperability and AI extensions as separate approved specs. No blanket implementation goal.",
+      "completion": "New adapter-specific specs, dependency and conformance matrix, human-approved scope; queue extended explicitly."
+    }
+  ]
+}

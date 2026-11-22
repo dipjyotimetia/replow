@@ -1,0 +1,20 @@
+name: Bug report
+description: Report a reproducible non-sensitive defect
+body:
+  - type: textarea
+    id: repro
+    attributes:
+      label: Synthetic reproduction and environment
+      description: Never include real traffic, credentials, raw headers, customer data or security vulnerabilities here.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected vs actual (safe) behaviour
+    validations:
+      required: true
+  - type: input
+    id: specs
+    attributes:
+      label: Related spec or acceptance IDs

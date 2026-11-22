@@ -1,0 +1,245 @@
+{
+  "schema_version": 1,
+  "tasks": {
+    "M0-BOOTSTRAP": {
+      "status": "pending",
+      "evidence_file": null,
+      "tested_commit": null,
+      "approval_ref": null,
+      "acceptance": {},
+      "notes": ""
+    },
+    "M0-CORE-SPIKE": {
+      "status": "pending",
+      "evidence_file": null,
+      "tested_commit": null,
+      "approval_ref": null,
+      "acceptance": {},
+      "notes": ""
+    },
+    "M0-ADAPTER-SPIKES": {
+      "status": "pending",
+      "evidence_file": null,
+      "tested_commit": null,
+      "approval_ref": null,
+      "acceptance": {},
+      "notes": ""
+    },
+    "M0-GATE": {
+      "status": "pending",
+      "evidence_file": null,
+      "tested_commit": null,
+      "approval_ref": null,
+      "acceptance": {},
+      "notes": ""
+    },
+    "M1-A": {
+      "status": "pending",
+      "evidence_file": null,
+      "tested_commit": null,
+      "approval_ref": null,
+      "acceptance": {},
+      "notes": ""
+    },
+    "M1-B": {
+      "status": "pending",
+      "evidence_file": null,
+      "tested_commit": null,
+      "approval_ref": null,
+      "acceptance": {},
+      "notes": ""
+    },
+    "M1-C": {
+      "status": "pending",
+      "evidence_file": null,
+      "tested_commit": null,
+      "approval_ref": null,
+      "acceptance": {},
+      "notes": ""
+    },
+    "M1-D": {
+      "status": "pending",
+      "evidence_file": null,
+      "tested_commit": null,
+      "approval_ref": null,
+      "acceptance": {},
+      "notes": ""
+    },
+    "M2-SCHEMA": {
+      "status": "pending",
+      "evidence_file": null,
+      "tested_commit": null,
+      "approval_ref": null,
+      "acceptance": {},
+      "notes": ""
+    },
+    "M2-GRPC": {
+      "status": "pending",
+      "evidence_file": null,
+      "tested_commit": null,
+      "approval_ref": null,
+      "acceptance": {},
+      "notes": ""
+    },
+    "M2-KAFKA": {
+      "status": "pending",
+      "evidence_file": null,
+      "tested_commit": null,
+      "approval_ref": null,
+      "acceptance": {},
+      "notes": ""
+    },
+    "M2-PUBSUB": {
+      "status": "pending",
+      "evidence_file": null,
+      "tested_commit": null,
+      "approval_ref": null,
+      "acceptance": {},
+      "notes": ""
+    },
+    "M2-SDK": {
+      "status": "pending",
+      "evidence_file": null,
+      "tested_commit": null,
+      "approval_ref": null,
+      "acceptance": {},
+      "notes": ""
+    },
+    "M2-CLOUDRUN": {
+      "status": "pending",
+      "evidence_file": null,
+      "tested_commit": null,
+      "approval_ref": null,
+      "acceptance": {},
+      "notes": ""
+    },
+    "M2-GATE": {
+      "status": "pending",
+      "evidence_file": null,
+      "tested_commit": null,
+      "approval_ref": null,
+      "acceptance": {},
+      "notes": ""
+    },
+    "M3-CAUSAL": {
+      "status": "pending",
+      "evidence_file": null,
+      "tested_commit": null,
+      "approval_ref": null,
+      "acceptance": {},
+      "notes": ""
+    },
+    "M3-TEMPORAL": {
+      "status": "pending",
+      "evidence_file": null,
+      "tested_commit": null,
+      "approval_ref": null,
+      "acceptance": {},
+      "notes": ""
+    },
+    "M3-GATE": {
+      "status": "pending",
+      "evidence_file": null,
+      "tested_commit": null,
+      "approval_ref": null,
+      "acceptance": {},
+      "notes": ""
+    },
+    "M4-EBPF": {
+      "status": "pending",
+      "evidence_file": null,
+      "tested_commit": null,
+      "approval_ref": null,
+      "acceptance": {},
+      "notes": ""
+    },
+    "M4-K8S": {
+      "status": "pending",
+      "evidence_file": null,
+      "tested_commit": null,
+      "approval_ref": null,
+      "acceptance": {},
+      "notes": ""
+    },
+    "M4-CLOUD": {
+      "status": "pending",
+      "evidence_file": null,
+      "tested_commit": null,
+      "approval_ref": null,
+      "acceptance": {},
+      "notes": ""
+    },
+    "M4-STORE": {
+      "status": "pending",
+      "evidence_file": null,
+      "tested_commit": null,
+      "approval_ref": null,
+      "acceptance": {},
+      "notes": ""
+    },
+    "M4-GATE": {
+      "status": "pending",
+      "evidence_file": null,
+      "tested_commit": null,
+      "approval_ref": null,
+      "acceptance": {},
+      "notes": ""
+    },
+    "M5-DIFF": {
+      "status": "pending",
+      "evidence_file": null,
+      "tested_commit": null,
+      "approval_ref": null,
+      "acceptance": {},
+      "notes": ""
+    },
+    "M5-LOAD": {
+      "status": "pending",
+      "evidence_file": null,
+      "tested_commit": null,
+      "approval_ref": null,
+      "acceptance": {},
+      "notes": ""
+    },
+    "M5-CAMPAIGN": {
+      "status": "pending",
+      "evidence_file": null,
+      "tested_commit": null,
+      "approval_ref": null,
+      "acceptance": {},
+      "notes": ""
+    },
+    "M5-MCP": {
+      "status": "pending",
+      "evidence_file": null,
+      "tested_commit": null,
+      "approval_ref": null,
+      "acceptance": {},
+      "notes": ""
+    },
+    "M5-UI": {
+      "status": "pending",
+      "evidence_file": null,
+      "tested_commit": null,
+      "approval_ref": null,
+      "acceptance": {},
+      "notes": ""
+    },
+    "M5-GATE": {
+      "status": "pending",
+      "evidence_file": null,
+      "tested_commit": null,
+      "approval_ref": null,
+      "acceptance": {},
+      "notes": ""
+    },
+    "M6-PLAN": {
+      "status": "pending",
+      "evidence_file": null,
+      "tested_commit": null,
+      "approval_ref": null,
+      "acceptance": {},
+      "notes": ""
+    }
+  }
+}

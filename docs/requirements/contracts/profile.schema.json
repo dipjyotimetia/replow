@@ -1,0 +1,61 @@
+{
+  "type": "object",
+  "properties": {
+    "version": {
+      "const": "replow/v0.1"
+    },
+    "profileId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+    },
+    "isolation": {
+      "enum": [
+        "linux_internal_network",
+        "diagnostic_only"
+      ]
+    },
+    "endpoints": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "credentialRef": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "deadlineSeconds": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 30
+    },
+    "maxInputs": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100
+    }
+  },
+  "required": [
+    "version",
+    "profileId",
+    "isolation",
+    "endpoints",
+    "deadlineSeconds",
+    "maxInputs"
+  ],
+  "additionalProperties": false,
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:replow:contract:v0.1:profile",
+  "title": "Replow profile M1 core contract"
+}

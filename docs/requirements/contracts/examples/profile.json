@@ -1,0 +1,1 @@
+{"deadlineSeconds":30,"endpoints":{"checkout":{"url":"http://checkout.test:8080"},"inventory":{"url":"http://mock.test:8081"}},"isolation":"linux_internal_network","maxInputs":100,"profileId":"synthetic-profile","version":"replow/v0.1"}

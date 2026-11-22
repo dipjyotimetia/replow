@@ -1,0 +1,1 @@
+{"allowedEndpoints":["checkout","inventory"],"allowedJsonPointers":["/sku","/quantity","/reservation","/accepted","/order"],"allowedOperations":["POST /checkout","POST /reserve"],"expiresAt":"2099-01-01T00:00:00Z","maxBodyBytes":65536,"maxCaptureSeconds":60,"maxRecordingBytes":104857600,"policyId":"synthetic-policy","unknownBody":"metadata_only","version":"replow/v0.1"}

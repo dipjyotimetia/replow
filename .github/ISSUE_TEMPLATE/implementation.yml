@@ -1,0 +1,27 @@
+name: Implementation slice
+description: Propose a bounded Replow engineering task
+body:
+  - type: input
+    id: task
+    attributes:
+      label: Task ID and spec IDs
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Observable behaviour, non-goals and prerequisites
+    validations:
+      required: true
+  - type: textarea
+    id: verification
+    attributes:
+      label: Approved test seam, acceptance IDs and exact qualification plan
+    validations:
+      required: true
+  - type: textarea
+    id: risks
+    attributes:
+      label: Security constraints, blockers and approval reference
+    validations:
+      required: true

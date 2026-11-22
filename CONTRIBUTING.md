@@ -1,0 +1,3 @@
+# Contributing
+
+Follow [AGENTS.md](AGENTS.md), [PLANS.md](PLANS.md) and the approved [specifications](docs/requirements/README.md). Discuss scope and observable acceptance tests before large changes. Work in small reviewable branches. Reproduce with synthetic data; do not include customer traffic or service credentials. Run `make check` and relevant actual acceptance suites. Report skips and failures. Link tasks and evidence to PRs. Dependency updates and changes to normative contracts need review and ADRs where appropriate. Maintainers decide merges/releases. A formal governance model, code of conduct and contribution policy should be approved before public launch; see SPEC-22.
