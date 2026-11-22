@@ -1,9 +1,9 @@
 # Progress
 
-**Initial status: starter kit only. All product work and M0 approvals pending.**
+**M0-BOOTSTRAP is in review.** The other M0 tasks and all product work are pending. The machine-readable status is in [engineering/progress.json](engineering/progress.json). Accepted prerequisites unlock downstream work.
 
-`engineering/tasks.json` defines task order; `engineering/progress.json` is the authoritative status ledger. `make status` displays eligible work. Accepted prerequisites—not an agent's summary—unlock dependencies. Milestone gates require actual tests where applicable.
+## 2026-11-22 — M0-BOOTSTRAP handoff
 
-Current next task: **M0-BOOTSTRAP** (verify real repository, toolchain and CI; resolve identity). The packaged CLI smoke tests are scaffold tests, not product acceptance. No acceptance vector is marked passed. Do not mark M0 complete until evidence for toolchain, isolation, proxy/storage spike, adapter feasibility and approved testing seams is recorded.
+Candidate `05ac634f656a1c7e78de0e835da871007431e483` aligns the Go 1.27.4 pin, pins CI actions and validator wheel dependencies, and documents the review workflow. The complete specification pack and macOS scaffold checks passed, including the race detector. See the [bootstrap evidence](docs/evidence/M0-BOOTSTRAP.md) for commands, baseline failures and pending decisions.
 
-After each task append a concise dated handoff (task, candidate commit, what changed, evidence path, test failures/skips, open risks and next unblocked task). Per-task progress and approvals live in the JSON ledger. Do not duplicate entries as completed checklists here.
+Hosted CI has no run evidence. The repository namespace, working name and formal toolchain approval remain open. M0-CORE-SPIKE and M0-ADAPTER-SPIKES wait for bootstrap acceptance. Product acceptance vectors are pending.

@@ -1,0 +1,23 @@
+# M0-BOOTSTRAP evidence
+
+Status is proposed for review. Tested source is `05ac634f656a1c7e78de0e835da871007431e483` on `m0-bootstrap`. The build reported that revision with `vcs.modified=false`. The environment was Darwin 27.2.0 arm64, Go 1.27.4 with CGO enabled, and Python 3.12.6 with pip 24.2 in a fresh virtual environment. No container runtime was used. The validator used the synthetic fixture and its checked digests at the tested revision.
+
+SPEC-01 and SPEC-22 apply to bootstrap. The task has no product acceptance IDs. The checks below establish local build and evidence plumbing. SPEC-01 and SPEC-22 product and release tests remain pending.
+
+| Check | Command | Observed result |
+| --- | --- | --- |
+| Starter baseline | `make check` | Specification validation passed. The toolchain gate failed with `Expected toolchain go1.27, got go1.27.4`. |
+| Clean candidate | `GOCACHE="$PWD/tmp/m0/go-cache" GOMODCACHE="$PWD/tmp/m0/go-mod" GOPROXY=off GOSUMDB=off make check PYTHON=.venv/bin/python` | Passed specification validation, formatting, vet, unit tests, race tests and the trimpath build. An earlier run with the default module cache emitted a sandbox write warning. The command shown used a workspace-local module cache and completed without that warning. |
+| Complete specification pack | `make validate-docs PYTHON=.venv/bin/python` (also run by `make check`) | Checked 22 specs, 224 indexed test decisions, 21 PRD mappings and acyclic prerequisites. Checked six schemas, nine valid instances, two rejected invalid instances, fixture hashes and references, 30 tasks, one assignment per AC01–AC23, 151 relative links on the tested commit and five skill manifests. |
+| Module and scaffold | `GOTOOLCHAIN=local GOMODCACHE="$PWD/tmp/m0/go-mod" GOPROXY=off go list -m all`, `go version -m ./bin/replow`, `./bin/replow --help` | The module and build path match `github.com/dipjyotimetia/replow`. The module list contains only Replow. The binary reports Go 1.27.4 and prints scaffold usage. |
+| Python lock | `python3 -m venv .venv`, `PIP_CONFIG_FILE=/dev/null .venv/bin/python -m pip --isolated install --index-url https://pypi.org/simple --no-cache-dir --require-hashes --only-binary=:all: -r requirements-dev.txt`, `.venv/bin/python -m pip check` | Installed the 18 direct and transitive packages from wheels with verified hashes. No broken requirements. Hashes were taken from each pinned PyPI release. |
+| Linux wheel availability | `PIP_CONFIG_FILE=/dev/null .venv/bin/python -m pip --isolated download --index-url https://pypi.org/simple --no-cache-dir --require-hashes --only-binary=:all: --platform manylinux_2_17_x86_64 --python-version 3.12 --implementation cp --abi cp312 -d tmp/m0/linux-wheels -r requirements-dev.txt` | Downloaded 18 hash-verified wheels on the Mac for the proposed Linux x86-64 runner. Linux execution remains pending. |
+| Action pin provenance | `GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null GIT_TERMINAL_PROMPT=0 git -c credential.helper= ls-remote "https://github.com/actions/$repo.git" "refs/tags/$tag" "refs/tags/$tag^{}"` | Official remotes reported checkout v7.0.1 at `3d3c42e5aac5ba805825da76410c181273ba90b1`, setup-go v7.1.0 at `d8cbb8045d7f43706b9177cceb36c1f91a6644d5`, and setup-python v7.1.0 at `6d4fd22b20465ccc0f7354476588e8df7c9ca0e0`. These match the CI pins. The unauthenticated GitHub commit API returned HTTP 403, so signature status was not established. |
+| Review handoff | `make status`, `make gate TASK=M0-BOOTSTRAP` | The status lists M0-BOOTSTRAP in review and both dependent spikes waiting. The gate exits nonzero with `M0-BOOTSTRAP: not accepted (review)`. |
+
+## Open decisions
+
+- Go 1.27.4 matches the module, exact local pin and official release history. Formal toolchain approval and separate verification of the local installation's download checksum are pending. [Go release history](https://go.dev/doc/devel/release#go1.27.4)
+- The local repository is initialized and the module path is confirmed in the build. No remote is configured. Confirm the hosting namespace and working name before publication. Name clearance remains open.
+- The workflow uses the hosted Ubuntu 24.04 label, read-only repository permissions, checkout without persisted credentials, and an unprivileged scaffold job. The runner image and Python 3.12 patch can roll. A hosted run and its image/version evidence remain pending, along with branch protection settings. [GitHub Ubuntu 24.04 runner inventory](https://github.com/actions/runner-images/blob/main/images/ubuntu/Ubuntu2404-Readme.md)
+- Independent reviewer and human approval are pending. M0-CORE-SPIKE and M0-ADAPTER-SPIKES become eligible once bootstrap is accepted. Isolation, adapter feasibility and product acceptance remain downstream.
