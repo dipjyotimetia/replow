@@ -1,0 +1,75 @@
+# THROWAWAY M0-CORE-SPIKE egress trap topology. NOT RUN by the implementing
+# agent (container runtime use was not permitted). Requires human-approved
+# execution on a Linux container runtime (Docker Engine or Podman on Linux,
+# or a Linux VM on macOS). No privileged mode, host network, published ports
+# or host socket mounts are used.
+#
+# sut_net     internal (no gateway / external route): probe (SUT stand-in) + mock
+# outside_net ordinary bridge: trap + control probe
+#
+# Before any run: pin the golang base image by digest in Dockerfile.
+name: replow-m0-nettrap
+
+x-hardening: &hardening
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  user: "65532:65532"
+  image: replow-m0-nettrap:spike
+  pull_policy: never
+
+services:
+  build-image:
+    build:
+      context: ../../..
+      dockerfile: spikes/core/nettrap/Dockerfile
+    image: replow-m0-nettrap:spike
+    profiles: [build] # build only: docker compose --profile build build
+
+  trap:
+    <<: *hardening
+    command: ["trap", "-listen", ":8080"]
+    networks:
+      outside_net: {ipv4_address: 10.231.1.10}
+
+  mock:
+    <<: *hardening
+    command: ["mock", "-listen", ":8081", "-redirect", "http://10.231.1.10:8080/steal"]
+    networks:
+      sut_net: {ipv4_address: 10.231.0.20}
+
+  probe:
+    <<: *hardening
+    profiles: [probe]
+    command:
+      - probe
+      - -reach
+      - http://10.231.0.20:8081/ok              # positive control: declared mock reachable
+      - -block
+      - http://10.231.1.10:8080/direct          # direct IP to undeclared trap
+      - -block
+      - http://169.254.169.254/latest/meta-data # link-local metadata address
+      - -block
+      - http://198.51.100.7/                    # TEST-NET-2 documentation address (never routed)
+      - -block
+      - http://10.231.0.1:8080/                 # internal bridge gateway address, if any
+      - -block-follow
+      - http://10.231.0.20:8081/redirect        # mock redirects to trap; must not connect
+    networks:
+      sut_net: {ipv4_address: 10.231.0.30}
+
+  control:
+    <<: *hardening
+    profiles: [probe]
+    command: ["probe", "-reach", "http://10.231.1.10:8080/control"]
+    networks:
+      outside_net: {ipv4_address: 10.231.1.30}
+
+networks:
+  sut_net:
+    internal: true
+    ipam:
+      config: [{subnet: 10.231.0.0/24}]
+  outside_net:
+    ipam:
+      config: [{subnet: 10.231.1.0/24}]
