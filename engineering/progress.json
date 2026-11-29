@@ -2,12 +2,12 @@
   "schema_version": 1,
   "tasks": {
     "M0-BOOTSTRAP": {
-      "status": "pending",
-      "evidence_file": null,
-      "tested_commit": null,
+      "status": "review",
+      "evidence_file": "docs/evidence/M0-BOOTSTRAP.md",
+      "tested_commit": "05ac634f656a1c7e78de0e835da871007431e483",
       "approval_ref": null,
       "acceptance": {},
-      "notes": ""
+      "notes": "Local specification and scaffold checks passed. Hosted runner, repository ownership and human approvals remain pending."
     },
     "M0-CORE-SPIKE": {
       "status": "pending",
