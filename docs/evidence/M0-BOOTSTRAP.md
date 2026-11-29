@@ -21,3 +21,23 @@ SPEC-01 and SPEC-22 apply to bootstrap. The task has no product acceptance IDs. 
 - The local repository is initialized and the module path is confirmed in the build. No remote is configured. Confirm the hosting namespace and working name before publication. Name clearance remains open.
 - The workflow uses the hosted Ubuntu 24.04 label, read-only repository permissions, checkout without persisted credentials, and an unprivileged scaffold job. The runner image and Python 3.12 patch can roll. A hosted run and its image/version evidence remain pending, along with branch protection settings. [GitHub Ubuntu 24.04 runner inventory](https://github.com/actions/runner-images/blob/main/images/ubuntu/Ubuntu2404-Readme.md)
 - Independent reviewer and human approval are pending. M0-CORE-SPIKE and M0-ADAPTER-SPIKES become eligible once bootstrap is accepted. Isolation, adapter feasibility and product acceptance remain downstream.
+
+## Follow-up 2026-11-29: hosted CI workflow YAML syntax fix
+
+Scope: `.github/workflows/ci.yml` only. Base was `393c68b`. The fix is in the commit that adds this section (see the handoff report for the tested commit). Environment: Darwin 27.2.0 arm64, system Python 3.12.6 with PyYAML 6.0.2 (installed system-wide, not in the hash-locked `requirements-dev.txt`, so it is not a project dependency), Go 1.27.4. `actionlint` is not installed locally, so it was not run, and nothing was installed. No network and no container runtime were used.
+
+Problem: every hosted run of the workflow failed in 0s with 0 jobs. GitHub annotated it as "Invalid workflow file: .github/workflows/ci.yml#L29 - You have an error in your yaml syntax on line 29". This was the open Medium finding "no hosted runner evidence" in `M0-BOOTSTRAP-REVIEW.md`. The earlier local checks never parsed the workflow as YAML, so they could not catch it.
+
+| Step | Command | Observed result |
+| --- | --- | --- |
+| Red | `python3 -c "import yaml,sys; yaml.safe_load(open('.github/workflows/ci.yml'))"` | `yaml.scanner.ScannerError: mapping values are not allowed here  in ".github/workflows/ci.yml", line 29, column 71`. Line 29 is the unquoted `run: python -m pip install --require-hashes --only-binary=:all: -r requirements-dev.txt`. |
+| Fix | Wrapped that one `run:` value in double quotes. The command text is unchanged. | One-line diff in `.github/workflows/ci.yml`. |
+| Green | `yaml.safe_load` on the file, then assert the `run` strings of `jobs.check.steps` equal the three intended commands | Parsed. The run strings were `python -m pip install --require-hashes --only-binary=:all: -r requirements-dev.txt`, `make check PYTHON=python` and `./bin/replow --help`. The assertion passed. |
+| Regression | `make check` | Passed: specification validation, vet, unit tests, race tests and the trimpath build. |
+
+Limitations:
+
+- Hosted-runner execution is still PENDING. It needs the human to push and GitHub to run the workflow, and the agent cannot push. Until a hosted run is observed, a parse-clean file does not show that the workflow succeeds, and the review finding stays open. After that run, record the run URL, the runner image and Python versions, and the result.
+- PyYAML parsing is a proxy for GitHub's parser, not proof of workflow validity. GitHub Actions schema checks, such as `actionlint`, were not run because the tool is absent.
+- In this worktree, which lives under `.claude/`, `make check` printed `Relative Markdown links checked: 0`. `scripts/validate.py` skips any path with a `.claude` component, so the link check did nothing here. The 151 links in the earlier evidence were checked in the main checkout. This is an artifact of the worktree location, not a regression, and it is a pre-existing script quirk. `scripts/` is outside this slice's ownership.
+- No ledger or acceptance status changed. M0-BOOTSTRAP remains in review and is not accepted.
