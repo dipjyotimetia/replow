@@ -18,6 +18,40 @@ SPEC-01 and SPEC-22 apply to bootstrap. The task has no product acceptance IDs. 
 ## Open decisions
 
 - Go 1.27.4 matches the module, exact local pin and official release history. Formal toolchain approval and separate verification of the local installation's download checksum are pending. [Go release history](https://go.dev/doc/devel/release#go1.27.4)
-- The local repository is initialized and the module path is confirmed in the build. No remote is configured. Confirm the hosting namespace and working name before publication. Name clearance remains open.
+- The local repository is initialized and the module path is confirmed in the build. No remote is configured [correction 2026-11-29: stale; see "Round 2 corrections" below]. Confirm the hosting namespace and working name before publication. Name clearance remains open.
 - The workflow uses the hosted Ubuntu 24.04 label, read-only repository permissions, checkout without persisted credentials, and an unprivileged scaffold job. The runner image and Python 3.12 patch can roll. A hosted run and its image/version evidence remain pending, along with branch protection settings. [GitHub Ubuntu 24.04 runner inventory](https://github.com/actions/runner-images/blob/main/images/ubuntu/Ubuntu2404-Readme.md)
 - Independent reviewer and human approval are pending. M0-CORE-SPIKE and M0-ADAPTER-SPIKES become eligible once bootstrap is accepted. Isolation, adapter feasibility and product acceptance remain downstream.
+
+## Follow-up 2026-11-29: hosted CI workflow YAML syntax fix
+
+Scope: `.github/workflows/ci.yml` only. Base was `393c68b`. The fix is in the commit that adds this section (see the handoff report for the tested commit). Environment: Darwin 27.2.0 arm64, system Python 3.12.6 with PyYAML 6.0.2 (installed system-wide, not in the hash-locked `requirements-dev.txt`, so it is not a project dependency), Go 1.27.4. `actionlint` is not installed locally, so it was not run, and nothing was installed. No network and no container runtime were used.
+
+Problem: every hosted run of the workflow failed in 0s with 0 jobs. GitHub annotated it as "Invalid workflow file: .github/workflows/ci.yml#L29 - You have an error in your yaml syntax on line 29". This was the open Medium finding "no hosted runner evidence" in `M0-BOOTSTRAP-REVIEW.md`. The earlier local checks never parsed the workflow as YAML, so they could not catch it.
+
+| Step | Command | Observed result |
+| --- | --- | --- |
+| Red | `python3 -c "import yaml,sys; yaml.safe_load(open('.github/workflows/ci.yml'))"` | `yaml.scanner.ScannerError: mapping values are not allowed here  in ".github/workflows/ci.yml", line 29, column 71`. Line 29 is the unquoted `run: python -m pip install --require-hashes --only-binary=:all: -r requirements-dev.txt`. |
+| Fix | Wrapped that one `run:` value in double quotes. The command text is unchanged. | One-line diff in `.github/workflows/ci.yml`. |
+| Green | `yaml.safe_load` on the file, then assert the `run` strings of `jobs.check.steps` equal the three intended commands | Parsed. The run strings were `python -m pip install --require-hashes --only-binary=:all: -r requirements-dev.txt`, `make check PYTHON=python` and `./bin/replow --help`. The assertion passed. |
+| Regression | `make check` | Passed: specification validation, vet, unit tests, race tests and the trimpath build. |
+
+Limitations:
+
+- Hosted-runner execution is still PENDING. It needs the human to push and GitHub to run the workflow, and the agent cannot push. Until a hosted run is observed, a parse-clean file does not show that the workflow succeeds, and the review finding stays open. After that run, record the run URL, the runner image and Python versions, and the result.
+- PyYAML parsing is a proxy for GitHub's parser, not proof of workflow validity. GitHub Actions schema checks, such as `actionlint`, were not run because the tool is absent.
+- In this worktree, which lives under `.claude/`, `make check` printed `Relative Markdown links checked: 0`. `scripts/validate.py` skips any path with a `.claude` component, so the link check did nothing here. The 151 links in the earlier evidence were checked in the main checkout. This is an artifact of the worktree location, not a regression, and it is a pre-existing script quirk. `scripts/` is outside this slice's ownership.
+- No ledger or acceptance status changed. M0-BOOTSTRAP remains in review and is not accepted.
+
+## Round 2 corrections 2026-11-29 (independent review requested changes)
+
+Corrections to claims above. Earlier results are kept as written.
+
+- **Remote.** "No remote is configured" is stale. `origin` is now `git@github.com:dipjyotimetia/replow.git`. Namespace and name clearance decisions are still open.
+- **The CI half of the original evidence was never valid.** At `05ac634`, `.github/workflows/ci.yml` did not parse as YAML, because an unquoted `run:` value contained `:all: `. Every hosted run of that workflow failed in 0s with 0 jobs. The CI workflow evidence in this file for the original revision, such as the hosted runner, the Linux wheel installation and the "workflow uses..." decision text, describes a file that never ran. The Linux wheel download above proves only wheel availability. The syntax fix is in the follow-up section above and has been tested only by a local parse. A hosted run of the fixed workflow is still PENDING a human push.
+- **Link check was vacuous in nested checkouts.** The "151 relative links" figure and the later "0 links" printout came from `scripts/validate.py` testing the absolute path parts for `.claude`. Any checkout under `.claude/worktrees/` skipped every file and still printed success. Fixed in this round: the check now tests paths relative to the repository root, skips `.git`, `.venv` and only the `.claude/worktrees` subtree, and fails if zero links were checked.
+  - Red: before the fix, `python3 scripts/validate.py` in this worktree printed `Relative Markdown links checked: 0` and exited 0.
+  - Green: after the fix it prints `Relative Markdown links checked: 157; 5 skill manifests checked`, with no broken links. The independent reviewer's reimplementation also found 157. The count now includes committed `.claude/**/*.md` files.
+  - Nested path: a copy of this tree placed under `<tmp>/.claude/worktrees/x/` also reported 157 links and exit 0.
+  - Zero-count guard: a temporary copy with every Markdown `](` link opener neutralised exited 1 with `ValueError: no relative Markdown links were checked; link check did not run`. That harness was a throwaway script. Nothing was added to the repository.
+- **Environment for the local checks in this follow-up and round 2.** `make check` ran with system Python 3.12.6 (`PYTHON` default `python3`) and jsonschema 4.23.0. It did NOT use the hash-locked virtual environment. The hash-locked `requirements-dev.txt` install is evidenced only by the earlier virtual-environment run, which has since been deleted, and by the pending hosted CI. `make check` after the fix: specification validation (22 specs, 157 links, 5 skill manifests), vet, unit tests, race tests and the build all passed. The final `make check` on the committed tree printed 158 links, one more than the 157 above because the appended review note adds one link to the bootstrap evidence.
+- **Still pending.** Hosted runner execution, Linux race test, resolved runner image and Python versions, independent acceptance and human approval. Status remains `review`.
