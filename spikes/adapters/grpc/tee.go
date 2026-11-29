@@ -54,6 +54,7 @@ type Tee struct {
 	preface bool
 	frames  []FrameEvent
 	perr    error
+	open    []net.Conn
 }
 
 func (t *Tee) Connections() int  { t.mu.Lock(); defer t.mu.Unlock(); return t.conns }
@@ -112,7 +113,14 @@ func StartTee(t testing.TB, upstream string) *Tee {
 		t.Fatal(err)
 	}
 	tee.Addr = ln.Addr().String()
-	t.Cleanup(func() { ln.Close() })
+	t.Cleanup(func() {
+		ln.Close()
+		tee.mu.Lock()
+		defer tee.mu.Unlock()
+		for _, c := range tee.open {
+			c.Close()
+		}
+	})
 	go func() {
 		for {
 			c, err := ln.Accept()
@@ -127,7 +135,9 @@ func StartTee(t testing.TB, upstream string) *Tee {
 				c.Close()
 				continue
 			}
-			t.Cleanup(func() { c.Close(); up.Close() })
+			tee.mu.Lock()
+			tee.open = append(tee.open, c, up)
+			tee.mu.Unlock()
 			go tee.pump(c, up, true)
 			go tee.pump(up, c, false)
 		}

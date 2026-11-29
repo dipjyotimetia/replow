@@ -47,7 +47,9 @@ func ConfigFromEnv(bindHost, appAddr string) (Config, error) {
 	return Config{BindHost: bindHost, Port: port, AppAddr: appAddr, UpstreamH2C: true}, nil
 }
 
-// Entry is the sanitized persisted form: no query, no credential headers, no body.
+// Entry is the in-memory form of a recorded exchange: no query, no credential
+// headers, no body. Path and Content-Type are stored as received (NOT sanitized;
+// path components may be sensitive, CONTRACTS section 3). Nothing here is durable.
 type Entry struct {
 	Method        string
 	Path          string
@@ -58,9 +60,8 @@ type Entry struct {
 }
 
 type Coverage struct {
-	Entries        int
-	Gaps           int
-	EgressObserved bool // true only if an explicit egress proxy/SDK is configured
+	Entries int
+	Gaps    int
 }
 
 func (c Coverage) Complete() bool { return c.Gaps == 0 }

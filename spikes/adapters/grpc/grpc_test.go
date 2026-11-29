@@ -154,7 +154,7 @@ func TestCancellationVisibleAsRSTStreamAndBackendContext(t *testing.T) {
 		_, _, err := Unary(ctx, NewClient(), tee.Addr, EchoUnary, Req(9, 5000, "ok"))
 		done <- err
 	}()
-	time.Sleep(150 * time.Millisecond)
+	waitFor(t, 2*time.Second, func() bool { return len(be.Headers()) == 1 }) // request reached the backend
 	cancel()
 	if err := <-done; !errors.Is(err, context.Canceled) {
 		t.Fatalf("client err %v", err)

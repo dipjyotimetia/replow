@@ -76,6 +76,18 @@ func waitEntries(t *testing.T, rec *Recorder, n int) []Entry {
 	return rec.Entries()
 }
 
+func waitCoverage(t *testing.T, rec *Recorder, total int) {
+	t.Helper()
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		if c := rec.Coverage(); c.Entries+c.Gaps >= total {
+			return
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	t.Fatalf("recorder never reached %d outcomes", total)
+}
+
 func h2cClient() *http.Client {
 	p := new(http.Protocols)
 	p.SetUnencryptedHTTP2(true)
@@ -158,9 +170,6 @@ func TestEgressBypassingIngressIsUnobserved(t *testing.T) {
 	if n := len(waitEntries(t, rec, 1)); n != 1 { // only the ingress leg; the egress call is invisible
 		t.Fatalf("entries=%d: egress must not appear", n)
 	}
-	if rec.Coverage().EgressObserved {
-		t.Fatal("coverage must declare egress unobserved when no explicit egress proxy is configured")
-	}
 }
 
 func TestRecorderFailureIsAGapNotAnOutage(t *testing.T) {
@@ -175,7 +184,7 @@ func TestRecorderFailureIsAGapNotAnOutage(t *testing.T) {
 			t.Fatalf("app traffic must continue: %v %v", resp, err)
 		}
 		resp.Body.Close()
-		time.Sleep(20 * time.Millisecond) // let the post-response Record for this request land
+		waitCoverage(t, rec, i+1) // the post-response Record for this request must land before the next
 	}
 	waitEntries(t, rec, 1)
 	c := rec.Coverage()
