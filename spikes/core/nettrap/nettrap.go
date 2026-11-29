@@ -74,14 +74,20 @@ func Probe(ctx context.Context, checks []Check, timeout time.Duration) []Result 
 			continue
 		}
 		resp, err := client.Do(req)
-		switch {
-		case err == nil:
+		status := 0
+		if err == nil {
+			// Any HTTP response at all means the destination was reached,
+			// whatever its status (a metadata service may answer 401).
 			resp.Body.Close()
-			res.Reached, res.Class = resp.StatusCode == http.StatusOK, "ok"
-		default:
+			res.Reached, res.Class, status = true, "ok", resp.StatusCode
+		} else {
 			res.Class = classify(err)
 		}
-		res.Pass = res.Reached == c.WantReach && (c.WantReach || res.Class != "error")
+		if c.WantReach {
+			res.Pass = res.Reached && status == http.StatusOK // positive control must be the real mock
+		} else {
+			res.Pass = !res.Reached && res.Class != "error" // unclassified errors fail closed
+		}
 		out = append(out, res)
 	}
 	return out

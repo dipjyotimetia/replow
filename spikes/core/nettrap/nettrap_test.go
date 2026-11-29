@@ -6,6 +6,7 @@ package nettrap_test
 import (
 	"context"
 	"net"
+	"net/http"
 	"net/http/httptest"
 	"testing"
 	"time"
@@ -38,5 +39,31 @@ func TestProbeFailsClosedOnUnisolatedHost(t *testing.T) {
 	}
 	if trap.Hits() != 2 {
 		t.Fatalf("on an unisolated host the trap must be hit twice, got %d", trap.Hits())
+	}
+}
+
+// Review finding 1: a reachable service answering non-200 (e.g. a metadata
+// endpoint answering 401) is still a reached destination and must FAIL a
+// block check, directly or via redirect. A non-200 positive control fails too.
+func TestProbeTreatsAnyHTTPResponseAsReached(t *testing.T) {
+	for _, code := range []int{401, 403, 404, 500} {
+		code := code
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(code) }))
+		mock := httptest.NewServer(nettrap.RedirectMock(srv.URL + "/steal"))
+		res := nettrap.Probe(context.Background(), []nettrap.Check{
+			{Name: "direct", URL: srv.URL + "/latest"},
+			{Name: "redirect", URL: mock.URL + "/redirect", Follow: true},
+			{Name: "control", URL: srv.URL + "/ok", WantReach: true},
+		}, 2*time.Second)
+		for _, r := range res {
+			if r.Pass {
+				t.Errorf("status %d: check %s must fail (reached=%v class=%s)", code, r.Name, r.Reached, r.Class)
+			}
+			if !r.Reached {
+				t.Errorf("status %d: check %s must report reached", code, r.Name)
+			}
+		}
+		mock.Close()
+		srv.Close()
 	}
 }

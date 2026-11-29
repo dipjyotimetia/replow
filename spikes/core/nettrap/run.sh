@@ -14,6 +14,12 @@
 set -eu
 rt="${REPLOW_NETTRAP_RUNTIME:?set REPLOW_NETTRAP_RUNTIME=docker|podman explicitly}"
 here="$(cd "$(dirname "$0")" && pwd)"
+# Refuse before touching the runtime unless every base image is pinned by
+# digest: a tag alone is not a reproducible, reviewable dependency.
+if grep -E '^FROM ' "$here/Dockerfile" | grep -v -E '^FROM scratch( |$)' | grep -q -v -E '@sha256:[a-f0-9]{64}( |$)'; then
+  echo "NETTRAP RESULT: REFUSED (Dockerfile base image not pinned by @sha256 digest)" >&2
+  exit 2
+fi
 compose() { "$rt" compose -f "$here/compose.yaml" "$@"; }
 cleanup() { compose --profile probe --profile build down -v --remove-orphans >/dev/null 2>&1 || true; }
 trap cleanup EXIT INT TERM

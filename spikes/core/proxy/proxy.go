@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net"
 	"net/http"
 	"net/http/httputil"
@@ -97,6 +98,9 @@ func New(source, role string, upstream *url.URL, lim Limits) (*Proxy, error) {
 			}
 			w.WriteHeader(http.StatusBadGateway)
 		},
+		// Raw transport errors may carry hosts or payload fragments; never
+		// let them reach stderr. Failures surface only as ErrorClass.
+		ErrorLog: log.New(io.Discard, "", 0),
 	}
 	return p, nil
 }
@@ -141,19 +145,32 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		r.Body = &teeBody{rc: r.Body, cap: reqCap}
 	}
 	rw := &capWriter{ResponseWriter: w, cap: &capBuf{max: p.lim.MaxBodyBytes}}
+	// Record on every exit path. ReverseProxy panics with http.ErrAbortHandler
+	// when the body copy fails mid-stream; record the exchange as incomplete,
+	// then re-panic so net/http still aborts the client connection.
+	defer func() {
+		rec := recover()
+		ex.RequestBody, ex.RequestBodyBytes, ex.RequestTruncated = reqCap.snapshot()
+		switch {
+		case st.errClass != "":
+			ex.ErrorClass = st.errClass // transport failure facet; no fabricated response
+		default:
+			ex.Status = rw.status
+			ex.ResponseHeaders = rw.hdr
+			ex.ResponseBody, ex.ResponseBodyBytes, ex.ResponseTruncated = rw.cap.snapshot()
+			if rec != nil {
+				// Observed bytes are incomplete whatever the declared length.
+				ex.ErrorClass, ex.ResponseTruncated = "body_copy_aborted", true
+			}
+		}
+		p.mu.Lock()
+		p.exchanges = append(p.exchanges, ex)
+		p.mu.Unlock()
+		if rec != nil {
+			panic(rec)
+		}
+	}()
 	p.rp.ServeHTTP(rw, r)
-
-	ex.RequestBody, ex.RequestBodyBytes, ex.RequestTruncated = reqCap.snapshot()
-	if st.errClass != "" {
-		ex.ErrorClass = st.errClass // transport failure facet; no fabricated response
-	} else {
-		ex.Status = rw.status
-		ex.ResponseHeaders = rw.hdr
-		ex.ResponseBody, ex.ResponseBodyBytes, ex.ResponseTruncated = rw.cap.snapshot()
-	}
-	p.mu.Lock()
-	p.exchanges = append(p.exchanges, ex)
-	p.mu.Unlock()
 }
 
 var hopByHop = []string{"Connection", "Proxy-Connection", "Keep-Alive", "Proxy-Authenticate",

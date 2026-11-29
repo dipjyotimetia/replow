@@ -4,10 +4,13 @@ package proxy_test
 import (
 	"bytes"
 	"io"
+	"log"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -207,6 +210,62 @@ func TestTransportFailureIsFacetNotFabricatedResponse(t *testing.T) {
 			}
 		})
 	}
+}
+
+// Review finding 2: upstream aborts mid-body. ReverseProxy panics with
+// http.ErrAbortHandler; the exchange must still be recorded as incomplete.
+func TestUpstreamAbortMidBodyIsRecordedIncomplete(t *testing.T) {
+	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Length", "1000")
+		w.WriteHeader(200)
+		_, _ = w.Write([]byte("partial"))
+		w.(http.Flusher).Flush()
+		conn, _, err := http.NewResponseController(w).Hijack()
+		if err == nil {
+			conn.Close()
+		}
+	}))
+	defer up.Close()
+	p, srv := newProxy(t, up.URL, defLimits)
+	resp, err := http.Get(srv.URL + "/reserve")
+	if err == nil {
+		_, _ = io.ReadAll(resp.Body)
+		resp.Body.Close()
+	}
+	deadline := time.Now().Add(2 * time.Second)
+	for len(p.Exchanges())+int(p.Dropped()) == 0 && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+	}
+	ex := p.Exchanges()
+	if len(ex) != 1 {
+		t.Fatalf("aborted exchange must be recorded, got %d exchanges, %d dropped", len(ex), p.Dropped())
+	}
+	if ex[0].ErrorClass != "body_copy_aborted" || !ex[0].ResponseTruncated {
+		t.Fatalf("want errorClass=body_copy_aborted and truncated, got %q truncated=%v", ex[0].ErrorClass, ex[0].ResponseTruncated)
+	}
+	// Review finding 7: raw transport errors must not reach the process log.
+	if strings.Contains(logBuf.String(), "httputil") || strings.Contains(logBuf.String(), "EOF") {
+		t.Fatalf("raw transport error leaked to log: %q", logBuf.String())
+	}
+}
+
+var logBuf syncBuffer
+
+type syncBuffer struct {
+	mu sync.Mutex
+	b  bytes.Buffer
+}
+
+func (s *syncBuffer) Write(p []byte) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.b.Write(p)
+}
+func (s *syncBuffer) String() string { s.mu.Lock(); defer s.mu.Unlock(); return s.b.String() }
+
+func TestMain(m *testing.M) {
+	log.SetOutput(&logBuf) // ReverseProxy falls back to the std logger when ErrorLog is nil
+	os.Exit(m.Run())
 }
 
 func TestNewRejectsUnsafeUpstream(t *testing.T) {

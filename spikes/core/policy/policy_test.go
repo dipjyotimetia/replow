@@ -54,7 +54,6 @@ func TestParseExamplePolicy(t *testing.T) {
 const base = `"version":"replow/v0.1","policyId":"p1","expiresAt":"2099-01-01T00:00:00Z","allowedEndpoints":["checkout"],"allowedOperations":["POST /checkout"],"allowedJsonPointers":["/sku"],"unknownBody":"reject","maxBodyBytes":1024,"maxCaptureSeconds":60,"maxRecordingBytes":1048576`
 
 func TestParseRejects(t *testing.T) {
-	deep := strings.Repeat(`{"a":`, 70) + "1" + strings.Repeat("}", 70)
 	cases := []struct {
 		name string
 		in   string
@@ -78,8 +77,6 @@ func TestParseRejects(t *testing.T) {
 		{"missing field", "{" + strings.Replace(base, `,"maxRecordingBytes":1048576`, ``, 1) + "}", policy.ErrInvalid},
 		{"null field", "{" + strings.Replace(base, `"unknownBody":"reject"`, `"unknownBody":null`, 1) + "}", policy.ErrInvalid},
 		{"bad time", "{" + strings.Replace(base, "2099-01-01T00:00:00Z", "tomorrow", 1) + "}", policy.ErrInvalid},
-		{"too deep", deep, policy.ErrInvalid},
-		{"invalid utf8", "{" + strings.Replace(base, `"p1"`, "\"p\xff\"", 1) + "}", policy.ErrInvalid},
 		{"expired", "{" + strings.Replace(base, "2099-01-01T00:00:00Z", "2026-11-28T00:00:00Z", 1) + "}", policy.ErrExpired},
 		{"not object", `[]`, policy.ErrInvalid},
 		{"empty", ``, policy.ErrInvalid},
@@ -100,13 +97,47 @@ func TestParseRejects(t *testing.T) {
 	}
 }
 
-func TestParseRejectsOversizedInput(t *testing.T) {
-	big := "{" + base + `,"x":"` + strings.Repeat("a", policy.MaxPolicyBytes) + `"}`
-	_, err := policy.Parse([]byte(big), now)
-	if !errors.Is(err, policy.ErrInvalid) {
-		t.Fatalf("oversize: got %v", err)
+// Review finding 5: each bound is exercised on its own. The violating
+// document is otherwise valid (or, for depth, differs from a control only
+// by one nesting level), and the specific safe reason is asserted, so the
+// test fails if that bound is removed.
+func TestEachBoundRejectsOnItsOwn(t *testing.T) {
+	valid := "{" + base + "}"
+	nest := func(n int) string { // n nested arrays as the allowedJsonPointers value
+		return "{" + strings.Replace(base, `["/sku"]`, strings.Repeat("[", n)+strings.Repeat("]", n), 1) + "}"
+	}
+	pad := func(total int) string { // whitespace keeps the policy valid JSON
+		return valid + strings.Repeat(" ", total-len(valid))
+	}
+	cases := []struct {
+		name, in, reason string // reason "" means must parse
+	}{
+		{"size: control at limit", pad(policy.MaxPolicyBytes), ""},
+		{"size: one byte over", pad(policy.MaxPolicyBytes + 1), "document: size out of bounds"},
+		{"utf8: control valid multibyte", "{" + strings.Replace(base, `"POST /checkout"`, `"POST /checkouté"`, 1) + "}", ""},
+		{"utf8: invalid byte in operation", "{" + strings.Replace(base, `"POST /checkout"`, "\"POST /checkout\xff\"", 1) + "}", "document: invalid UTF-8"},
+		{"depth: control at 64", nest(maxDepthMinusTop()), "allowedJsonPointers: not a string array"},
+		{"depth: 65", nest(maxDepthMinusTop() + 1), "document: too deep"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			_, err := policy.Parse([]byte(c.in), now)
+			if c.reason == "" {
+				if err != nil {
+					t.Fatalf("control must parse: %v", err)
+				}
+				return
+			}
+			if !errors.Is(err, policy.ErrInvalid) || !strings.HasSuffix(err.Error(), c.reason) {
+				t.Fatalf("want reason %q, got %v", c.reason, err)
+			}
+		})
 	}
 }
+
+// maxDepthMinusTop is the number of nested arrays that, inside the
+// top-level object, reach exactly policy.MaxDepth.
+func maxDepthMinusTop() int { return policy.MaxDepth - 1 }
 
 func TestErrorsDoNotEchoInput(t *testing.T) {
 	canary := "SECRET-CANARY-7f3a"

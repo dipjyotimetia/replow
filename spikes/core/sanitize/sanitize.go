@@ -35,6 +35,7 @@ type Recording struct {
 	blobs       [][]byte
 	blobBytes   int64
 	excluded    int64
+	rejected    int64
 	coverage    []map[string]any
 	allComplete bool
 }
@@ -44,13 +45,16 @@ func NewRecording(p *policy.Policy, recordingID string, started time.Time) *Reco
 	return &Recording{pol: p, id: recordingID, started: started.UTC(), allComplete: true}
 }
 
-// Excluded counts exchanges outside policy scope or rejected by policy.
+// Excluded counts exchanges outside the policy's eligible scope.
 func (r *Recording) Excluded() int64 { return r.excluded }
+
+// Rejected counts in-scope exchanges refused by unknownBody=reject.
+func (r *Recording) Rejected() int64 { return r.rejected }
 
 // Add sanitizes all exchanges observed by one proxy source.
 func (r *Recording) Add(exs []proxy.Exchange, dropped int64, direction string) {
 	source := ""
-	var observed, truncated int64
+	var observed, truncated, rejected int64
 	for _, ex := range exs {
 		source = ex.Source
 		op := ex.Method + " " + ex.Path
@@ -70,22 +74,25 @@ func (r *Recording) Add(exs []proxy.Exchange, dropped int64, direction string) {
 			respEv["http"].(map[string]any)["status"] = ex.Status
 		}
 		if !reqOK || !respOK {
-			r.excluded++ // unknownBody=reject: whole pair dropped, never stored raw
+			// unknownBody=reject: whole pair dropped, never stored raw. It was
+			// in eligible scope, so coverage must not claim it was observed.
+			rejected++
 			continue
 		}
 		r.events = append(r.events, reqEv, respEv)
 		observed++
-		if reqTrunc || respTrunc {
+		if reqTrunc || respTrunc || ex.RequestTruncated || ex.ResponseTruncated {
 			truncated++
 		}
 	}
+	r.rejected += rejected
 	status := "complete"
-	if dropped > 0 || truncated > 0 {
+	if dropped > 0 || truncated > 0 || rejected > 0 {
 		status = "partial"
 		r.allComplete = false
 	}
 	r.coverage = append(r.coverage, map[string]any{
-		"source": source, "status": status, "eligible": observed + dropped, "observed": observed,
+		"source": source, "status": status, "eligible": observed + dropped + rejected, "observed": observed,
 		"dropped": dropped, "truncated": truncated,
 		"startedAt": r.started.Format(time.RFC3339Nano), "endedAt": time.Now().UTC().Format(time.RFC3339Nano),
 	})
@@ -132,22 +139,29 @@ func (r *Recording) base(ex proxy.Exchange, direction, op, phase string, h http.
 	}
 }
 
-// event builds one request/response event. ok=false means policy rejects it.
+// event builds one request/response event. ok=false means policy rejects
+// it; the third result reports truncation (capture limit or recording budget).
 func (r *Recording) event(ex proxy.Exchange, direction, op, phase string, h http.Header, body []byte, trunc bool) (map[string]any, bool, bool) {
 	ev := r.base(ex, direction, op, phase, h)
 	if len(body) == 0 && !trunc {
 		return ev, true, false
 	}
 	clean, reason := sanitizeBody(h.Get("Content-Type"), body, trunc, r.pol.AllowedJSONPointers)
-	if reason != "" || r.blobBytes+int64(len(clean)) > r.pol.MaxRecordingBytes {
-		if r.pol.UnknownBody == "reject" && reason != "truncated" {
-			return nil, false, trunc
+	switch {
+	case reason == "truncated":
+		ev["redaction"], ev["completeness"] = "metadata_only", "partial"
+		return ev, true, true
+	case reason != "":
+		if r.pol.UnknownBody == "reject" {
+			return nil, false, false
 		}
-		ev["redaction"] = "metadata_only"
-		if trunc || reason != "" {
-			ev["completeness"] = "partial"
-		}
-		return ev, true, trunc
+		ev["redaction"], ev["completeness"] = "metadata_only", "partial"
+		return ev, true, false
+	case r.blobBytes+int64(len(clean)) > r.pol.MaxRecordingBytes:
+		// Recording budget exhausted: payload omitted, which is truncation
+		// (CONTRACTS.md: oversize capture yields truncation, not complete).
+		ev["redaction"], ev["completeness"] = "metadata_only", "partial"
+		return ev, true, true
 	}
 	r.blobs = append(r.blobs, clean)
 	r.blobBytes += int64(len(clean))
