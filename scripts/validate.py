@@ -107,7 +107,7 @@ def main():
     # Markdown link integrity for relative links, excluding example placeholders and fenced code.
     count = 0
     for p in ROOT.rglob('*.md'):
-        if any(x in ('.git', '.venv') for x in p.parts):
+        if any(x in ('.git', '.venv', '.claude') for x in p.parts):
             continue
         text = re.sub(r'```.*?```', '', p.read_text(), flags=re.S)
         for target in re.findall(r'\]\(([^\s)]+)\)', text):

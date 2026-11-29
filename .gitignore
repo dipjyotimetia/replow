@@ -18,3 +18,5 @@ coverage.out
 /reports/
 /.codex/auth.json
 .DS_Store
+/.claude/worktrees/
+/.claude/settings.local.json
