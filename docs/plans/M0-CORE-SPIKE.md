@@ -33,3 +33,4 @@
 ## Decision and progress log
 
 - 2026-11-29: Docker CLI found at `/usr/local/bin/docker`. Invoking it was denied by the permission system, and the implementer brief forbids Docker. Podman, colima, lima, nerdctl and orb are absent. Experiment (d) is BLOCKED and cannot be run by this agent.
+- 2026-11-29: Slices 1–4 are green at `6b3f266`. The harness for slice 5 is written but not run. A `sanitize` package was added to keep the end-to-end test honest, because a body must be sanitized before it is stored. Results are in [the evidence file](../evidence/M0-CORE-SPIKE.md).
