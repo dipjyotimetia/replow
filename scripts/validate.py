@@ -107,7 +107,8 @@ def main():
     # Markdown link integrity for relative links, excluding example placeholders and fenced code.
     count = 0
     for p in ROOT.rglob('*.md'):
-        if any(x in ('.git', '.venv', '.claude') for x in p.parts):
+        rel = p.relative_to(ROOT).parts
+        if '.git' in rel or '.venv' in rel or rel[:2] == ('.claude', 'worktrees'):
             continue
         text = re.sub(r'```.*?```', '', p.read_text(), flags=re.S)
         for target in re.findall(r'\]\(([^\s)]+)\)', text):
@@ -117,6 +118,7 @@ def main():
             if target:
                 require((p.parent / target).exists(), f'{p.relative_to(ROOT)}: broken relative link {target}')
                 count += 1
+    require(count > 0, 'no relative Markdown links were checked; link check did not run')
     for name in ('implement', 'review', 'acceptance', 'security', 'release'):
         p = ROOT / f'.agents/skills/replow-{name}/SKILL.md'
         require(p.read_text().startswith(f'---\nname: replow-{name}\ndescription: '), f'bad skill manifest: {p.name}')
