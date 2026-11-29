@@ -1,7 +1,7 @@
 # Evidence: M0-ADAPTER-SPIKES
 
 Status: proposed for review (not accepted)
-Candidate commit SHA / branch: tested commit `f99724501c4ed987834e60593660c80be1eb63c9` on `worktree-agent-a47d27506718e8752` (base `a612ea7e9fb377ade7c67b1738587c2f30b88f3a`). A later commit on the same branch adds only this evidence file; no spike code changed after the tested commit.
+Candidate commit SHA / branch: tested commit `74897e3eded6f372ff98debb91577d056282f580` on `worktree-agent-a47d27506718e8752` (base `a612ea7e9fb377ade7c67b1738587c2f30b88f3a`). History: `f997245` first spike code; `05a4504` evidence plus a plan log line; `74897e3` review round 1 spike-code fixes (the tested commit for spike code). A later commit changes only this evidence file and appends a line to `docs/plans/M0-ADAPTER-SPIKES.md`; no spike code changes after the tested commit. Table rows E1-E11 ran at `f997245`; E12 repeats the spike checks at `74897e3`. The spike module is outside `make check` and CI.
 Tested environment: macOS 27.2.1 arm64 (Darwin 27.2.0), 11 CPUs, Go 1.27.4 (`.go-version`, `GOTOOLCHAIN=local`), Apple clang 21.0.0, Temporal CLI 1.10.1 (Server 1.32.2), JDK Temurin 25.0.5.1 present but unused. Unprivileged user (euid 501), loopback listeners only, no container runtime used.
 Relevant spec / acceptance IDs: SPEC-08, 09, 10, 11, 13, 17, 22. No acceptance IDs are assigned to this task.
 
@@ -11,7 +11,7 @@ Prerequisite note: `M0-BOOTSTRAP` is `review` in `engineering/progress.json`, no
 
 Every statement is tagged. **[EXP]** = observed by an experiment in this task, with the command shown. **[DOC]** = from specs in this repo (SPEC/CONTRACTS). **[KNOW]** = from the author's general knowledge of the protocol or library, not verified here and not verifiable offline (no third-party module is in the local module cache and fetching would need external network access). **UNTESTED** = nothing was run; the final column says what qualification needs. This is feasibility only. No adapter capability is claimed, and spike code is disposable exploration, not acceptance evidence.
 
-## Commands and results (all run at the tested commit)
+## Commands and results (E1-E11 at f997245, E12 at the tested commit 74897e3)
 
 | ID | Test identifier | Exact command | Actual observation and result | Artifact / log reference |
 |---|---|---|---|---|
@@ -26,6 +26,7 @@ Every statement is tagged. **[EXP]** = observed by an experiment in this task, w
 | E9 | eBPF host probe | `spikes/adapters/ebpf/probe.sh` | host is Darwin arm64, no BTF, Apple clang has no BPF backend (`unable to create target: ... "bpf"`), spike packages cross-compile for linux/amd64 and linux/arm64 | section 5 |
 | E10 | repo gate | `make check` at worktree root | passed: validate-docs, fmt-check, vet, test, race, build (root module only: `./cmd/replow`; the nested spike module is not covered by it) | session log |
 | E11 | formatting/vet of spikes | `cd spikes/adapters && gofmt -l . ; go vet ./...` | no output, clean | session log |
+| E12 | round 1 rerun at `74897e3` | `cd spikes/adapters && gofmt -l . ; go vet ./... && go test -race -count=1 ./...`; then `go test -race -count=10 ./grpc ./cloudrun`; then root `make check` | gofmt/vet clean; cloudrun, grpc, pubsubpush ok; grpc and cloudrun ok for 10 consecutive runs; `make check` passed | session log |
 
 Final green run (`cd spikes/adapters && go test -race -count=1 -v ./...`, filtered):
 
@@ -98,6 +99,7 @@ Approach [DOC]: pre-provisioned recording subscription, pull and push recording,
 Verified by experiment [EXP], stdlib only, locally generated RSA keys, no Google endpoints:
 - A push receiver can authenticate before reading the body, with a pinned algorithm (RS256), key lookup by `kid`, and checks on issuer, exact audience, `email_verified`, allowed service-account identity and `exp`/`nbf` with 30 s leeway. All of these were rejected with no file persisted: missing token, wrong audience, wrong issuer, wrong identity (403), unverified email (403), expired, `alg=none`, HS256 keyed with the public key (algorithm confusion), forged signature with a valid `kid`, unknown `kid`, malformed JSON, unknown envelope field, wrong subscription/project (403), missing message ID, oversize body (413). A dropped audience check made the test fail (E7).
 - A durable receipt (tmp file, fsync, atomic link/rename, directory fsync) is written before 204. A failing store yields 500 so the broker would redeliver, and a retry succeeds. After a simulated crash between the durable receipt and the response, the sender sees a transport error, the receipt exists, and redelivery yields 204 with one logical record and two observations (SPEC-10 T08 shape, T03 shape).
+- Caveat: `OrderingKey` and `PublishTime` are persisted verbatim in the receipt and are not sanitized. A capture policy must govern which source metadata (ordering key, publish time, attributes) may be persisted. Attributes are not stored by the spike.
 - The persisted receipt holds IDs, a payload SHA-256 and length, never payload bytes. A canary in the payload and its base64 form were absent from every file.
 
 Key risks: the real push envelope and token claim shape were written from general knowledge [KNOW] and are not checked against Google's current documentation or a real push, so strict "unknown field" rejection may be too strict; JWKS fetch, cache and key rotation, clock skew policy and `aud` as string vs array are untested; with Cloud Run/IAM-authenticated push the platform may enforce identity before the handler (open question in SPEC-10); non-2xx acting as nack, retry backoff and dead-letter behaviour are provider semantics [KNOW] and untested; the emulator is documented in SPEC-10 as unable to qualify IAM, retention, schema or exactly-once.
@@ -111,9 +113,11 @@ Approach [DOC]: no eBPF; ingress proxy container owns `$PORT`, app on another lo
 Verified by experiment [EXP] on loopback, local plumbing only:
 - A proxy bound to `$PORT` forwards to an app on a different loopback port; configuration is rejected if `PORT` is missing/non-numeric, the app port equals `$PORT`, or the app address is non-loopback.
 - HTTP/2 prior knowledge (h2c) is preserved end to end (the app saw `ProtoMajor == 2`) and the app received `Authorization` unchanged (SUT traffic is not modified).
-- The persisted entry contains method, path (query dropped), status, content type and body length/SHA-256 only. A canary in the query, headers and body is absent.
-- App egress that bypasses the ingress is not observed (the dependency was called, no entry appeared) and coverage reports `EgressObserved=false` (SPEC-17 T01 shape).
+- The recorded entry (in memory only, nothing durable) contains method, path with the query dropped, status, content type and body length/SHA-256. A canary in the query, credential headers and body is absent. The path and content type are stored as received and are NOT sanitized (path components may be sensitive per CONTRACTS section 3); no path canary test exists.
+- App egress that bypasses the ingress is not observed: the dependency was called and no entry appeared (SPEC-17 T01 shape). Round 1 removed an earlier `EgressObserved` coverage flag because it was never set from configuration and its assertion was tautological. There is no egress proxy in the spike, so no coverage statement about egress is made or tested.
 - A recorder failure produces a counted gap (`Complete()` false) while app traffic continues (passive recording is best effort, SPEC-17 note). The ingress returns 503 until the app listens (startup ordering shape).
+
+Also UNTESTED: partial or aborted exchanges. The ingress records status 200 for a response truncated mid-body, and `grpc/proxy.go` records nothing for a gRPC stream cancelled or reset before body EOF; neither yields a gap count. The spikes have no partial/aborted-exchange gap accounting.
 
 Not verified: anything about Cloud Run itself (container contract, multi-container startup ordering/probes, CPU allocation, concurrency, request deadlines, GCS commit, Jobs retry semantics, metadata/IAM egress, VPC controls). The spike does not enforce strict isolation and must not be read as isolation evidence (CONTRACTS section 3).
 Candidates [KNOW, unverified]: `cloud.google.com/go/storage` (conditional create with generation preconditions), Cloud Run multi-container services, Cloud Run Jobs.
@@ -178,9 +182,11 @@ Findings [DOC + what the spikes imply]:
 ## Limitations
 
 - All spikes are hand-written against stdlib and written by one author: they check assumptions, not interoperability with real implementations. The hand-written gRPC server and client are not grpc-go; the Pub/Sub envelope and JWT shape come from general knowledge, not from fetched documentation.
-- Timing-based ordering in tests (5 ms spacing, sleeps in the Cloud Run test) can be flaky on slow hosts; they passed 20 consecutive `-race` runs here.
-- The Temporal probe lists a loopback listener only under this macOS `lsof` view; it does not prove the server made no other outbound connections, and egress was not monitored.
-- The `make check` gate does not cover `spikes/adapters` (nested module); spike checks were run separately as shown.
+- Timing-dependent tests remain: 5 ms request spacing to fix stream-ID allocation order (`grpc_test.go` concurrent test), `time.Sleep` polling loops, a 5 ms pause in `freePort` users, and the fixed handler delays. Round 1 removed the 150 ms cancellation sleep and the 20 ms post-response sleep in the Cloud Run test (now condition waits). They passed 20 consecutive `-race` runs at `f997245` and 10 at `74897e3`, but could be flaky on slow hosts.
+- `freePort` in `cloudrun/ingress_test.go` closes the listener before reuse (TOCTOU: another process could take the port in between).
+- `grpc/wire.go` `RecvWithin` leaves its reader goroutine running after a timeout (test helper only, not fixed). Round 1 fixed `t.Cleanup` being registered from the tee accept goroutine (connections are now tracked and closed in one cleanup).
+- Temporal probe no-egress is UNVERIFIED: only the server's listening sockets were observed (loopback only, via `lsof`); outbound connections were not monitored, so the probe does not prove the server or CLI made no external connections (besides the incident above).
+- The spike module `spikes/adapters` is outside `make check` and outside CI (nested module); spike checks were run only by hand as shown, so nothing prevents silent breakage.
 - These results must be revalidated if any spike code or toolchain changes.
 
 Independent review reference: none yet
