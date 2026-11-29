@@ -2,7 +2,11 @@
 
 Status: proposed for review. Nothing here is accepted.
 
-- Candidate commit SHA / branch: `6b3f2663517c2e33bf6327996553d3d497ba381b` on `worktree-agent-a0e197e34005b7215`. The base is `a612ea7e9fb377ade7c67b1738587c2f30b88f3a`. This evidence file is committed afterwards as a docs-only change.
+- Candidate commit SHA / branch: **`c894d0d2f1e5c393e9e97889bc3bef19d5dbc9f4`** on `worktree-agent-a0e197e34005b7215`. This is the code commit after review round 1.
+  - Round 0 tested commit: `6b3f2663517c2e33bf6327996553d3d497ba381b`.
+  - Base: `a612ea7e9fb377ade7c67b1738587c2f30b88f3a`.
+  - This evidence file is committed afterwards as a docs-only change.
+  - Results in the round 0 table below were recorded at `6b3f266`. They are kept as history, and the round 1 section supersedes them where the two differ.
 - Prerequisite: `M0-BOOTSTRAP` is `review`, not `accepted`, in `engineering/progress.json`. On 2026-11-29 the human replied "implement" to the controller's batch proposal and chose to start anyway. This task does not treat the prerequisite as accepted.
 - Tested environment:
   - macOS 27.2.0 (Darwin kernel 27.2.0, arm64, Apple silicon).
@@ -141,8 +145,11 @@ Schema validation command: `REPLOW_SPIKE_KEEP_DIR=/tmp/replow-m0-e2e go test -ru
     - The internal bridge gateway `.1` is blocked.
   - A redirect through the mock to the trap is followed and must be blocked.
   - A control probe on `outside_net` must reach the trap. This proves the trap is live, so zero hits is meaningful.
-  - `run.sh` passes only if the probe exits 0, the control exits 0, and the trap hit log contains only `/control`. Any other outcome fails closed.
-  - Before running, pin the `golang:1.27.4` base image by digest in `spikes/core/nettrap/Dockerfile`.
+  - `run.sh` passes only if the probe exits 0, the control exits 0, and the trap hit log contains only `/control`.
+  - *Correction (review round 1):* at `6b3f266` the sentence "Any other outcome fails closed" was **wrong**. The probe counted a block check as passed whenever the destination answered with any status other than 200, so a reachable metadata service answering 401 would have counted as blocked.
+    - Fixed at `c894d0d`: any HTTP response now counts as reached, and a block check passes only on a classified dial failure or timeout.
+    - Remaining non-fail-closed edge: a refused connection to the gateway counts as blocked. See limitation 5.
+  - Before running, pin the `golang:1.27.4` base image by digest in `spikes/core/nettrap/Dockerfile`. Since `c894d0d`, `run.sh` refuses (exit 2) until this is done.
 - **Consequence:** strict network feasibility is **not demonstrated**.
   - The strict M1 release path is blocked until a human runs this, or an equivalent trap, on a qualified Linux runtime and records the runtime version, image digest and kernel.
   - That covers M1 AC09, M1-B strict isolation and the M1 reference environment in CONTRACTS.md section 3.
@@ -178,6 +185,55 @@ Schema validation command: `REPLOW_SPIKE_KEEP_DIR=/tmp/replow-m0-e2e go test -ru
    - A "refused" result at the gateway address counts as blocked, but it implies L3 reachability. A stricter harness should put a listener on the bridge.
    - The trap is test evidence, not proof against privileged hostile workloads.
 6. Fuzzing was a 20 s smoke run only.
+7. Added in review round 1:
+   - `snapshot.Verify` accepts blobs that the manifest lists but no event references.
+   - `Verify` does not cross-check the manifest `status` against per-source `coverage`. For example, `complete` with a `partial` source is not rejected.
+   - `snapshot.Write` does not enforce `maxObjectBytes`. Only `Verify` enforces it.
+   - The policy parser rejects `1.0` for integer fields. That is stricter than JSON Schema 2020-12, which accepts `1.0` as an integer, so the two validators disagree.
+   - A client disconnect mid-response also triggers the proxy's `body_copy_aborted` path. The class name does not tell a client abort from an upstream abort.
+
+## Review round 1 (2026-11-29): findings and resolution at `c894d0d`
+
+Every code fix has a failing test or a recorded mutation kill. The commands are `go test -race -count=1 ./spikes/core/...` and `make check`.
+
+| # | Finding | Red (before fix) | Fix and green | Result |
+|---|---|---|---|---|
+| 1 HIGH | nettrap: a non-200 response counted as not reached | See note 1 below. | Any HTTP response counts as reached. A positive control also requires 200. Block checks pass only on a classified dial failure or timeout. | FIXED |
+| 2 MED | proxy: `ErrAbortHandler` panic loses the exchange | See note 2 below. | A deferred recover records the exchange with `errorClass=body_copy_aborted` and `ResponseTruncated=true`, then re-panics so net/http still aborts the client connection. `sanitize` counts this as truncated, which makes the source `partial` (`TestAbortedExchangeIsPartial`). | FIXED |
+| 3 MED | sanitize: recording-budget overflow claimed complete | See note 3 below. | Budget overflow now gives a metadata-only event with `completeness=partial`. It counts as truncated and the source becomes `partial`. This also fixes a second bug: under `unknownBody=reject`, budget overflow used to reject the pair. | FIXED |
+| 4 MED | sanitize: rejected in-scope pair left coverage complete | See note 4 below. | Rejected pairs are now eligible but unobserved (`eligible = observed + dropped + rejected`), and the source becomes `partial`. Out-of-scope operations remain `excluded` and outside eligible scope. | FIXED. The contract has no `rejected` coverage field (`additionalProperties: false`), so the count appears only as `eligible - observed`. **M0-GATE decision:** add an explicit `rejected` coverage counter? |
+| 5 MED | policy: depth, size and UTF-8 cases could not fail | See note 5 below. | Before and after mutation runs of `/tmp/replow-mutate.sh` (a throwaway script, not committed). It copies `policy.go`, applies one `sed` mutation, runs the test and restores the file. | FIXED, all 3 mutations killed |
+| 6 LOW | run.sh ran without a digest pin | `REPLOW_NETTRAP_RUNTIME=/usr/bin/false sh spikes/core/nettrap/run.sh` went straight to the runtime and gave no refusal. `/usr/bin/false` was used deliberately so that no container runtime could run. | The same command now prints `NETTRAP RESULT: REFUSED (Dockerfile base image not pinned by @sha256 digest)` and exits 2. A temporary copy pinned to a dummy `@sha256:000…0` passes the guard and then fails at `/usr/bin/false`. | FIXED (Docker was never invoked) |
+| 7 LOW | proxy: raw transport errors on stderr | In the red run for finding 2, stderr showed `httputil: ReverseProxy read error during body copy: unexpected EOF`. | `ReverseProxy.ErrorLog = log.New(io.Discard, "", 0)`. The same test checks that the std logger output stays empty. Mutation: setting `ErrorLog: log.Default()` makes it fail with `raw transport error leaked to log`. | FIXED |
+| 8 LOW | missing limitations | — | Added as limitation 7 above. | DONE |
+| 9 LOW | import guard proposal | — | Added as proposal S6 below. | DONE |
+| 10 LOW | link count not tied to a commit | — | See the link count section below. | DONE |
+
+Notes on the round 1 table:
+
+1. **Finding 1 red.** `TestProbeTreatsAnyHTTPResponseAsReached` ran against servers answering 401, 403, 404 and 500. It failed with lines such as `status 500: check direct must fail (reached=false class=ok)`, and the redirect check failed the same way.
+2. **Finding 2 red.** `TestUpstreamAbortMidBodyIsRecordedIncomplete` used an upstream that declares `Content-Length: 1000`, writes 7 bytes, flushes and then hijacks and closes the connection. It failed with `aborted exchange must be recorded, got 0 exchanges, 0 dropped`.
+3. **Finding 3 red.** `TestRecordingBudgetExceededIsTruncated` used `maxRecordingBytes` 5 and a 13-byte body. It failed with `reject: want metadata-only pair, got 0 events 0 blobs`.
+4. **Finding 4 red.** `TestRejectedInScopeExchangeMakesCoveragePartial` failed with `coverage must count rejected as eligible-unobserved: complete ... eligible:1 observed:1`. A `Rejected()` stub returning 0 was used so the failure was behavioural. The existing `binary rejected` case was changed to expect `partial`, and it failed with `status=complete want partial`.
+5. **Finding 5 red.** The weak table cases were replaced by `TestEachBoundRejectsOnItsOwn`. Each case is otherwise valid or has a one-level-off control. Each asserts the specific safe reason: `document: size out of bounds`, `document: invalid UTF-8` or `document: too deep`. The controls are a document exactly at 64 KiB, a valid multibyte character, and depth exactly 64.
+   - These are new tests against already-correct code, so red was shown by mutation.
+   - With the size bound ×100, the test fails with `want reason "document: size out of bounds", got <nil>`.
+   - With both `utf8.Valid` checks disabled, it fails with `want reason "document: invalid UTF-8", got <nil>`.
+   - With the depth bound ×100, it fails with `want reason "document: too deep", got INVALID_CONFIG: allowedJsonPointers: not a string array`.
+   - After restore, the tests pass.
+
+Green run at `c894d0d`:
+
+- `go test -race -count=1 ./spikes/core/...` passed in all 6 test packages.
+- `go test -v ./spikes/...` reports 76 PASS lines, 0 FAIL and 0 SKIP.
+- `GOOS=linux go vet ./spikes/...` passed.
+- `make check` passed: validate-docs, fmt-check, vet, test, race and build.
+
+### Link count tied to commit
+
+- At code commit `c894d0d`, `make validate-docs` reported "Relative Markdown links checked: 160". The evidence file at that commit is the round 0 version.
+- At `6b3f266`, the round 0 table's "158" was measured on the worktree before the plan and evidence files existed. That gap explains the difference.
+- For the round 1 evidence commit, the count is measured on the tree that becomes that commit and reported in the hand-off. A file cannot contain its own commit SHA.
 
 ## Proposed candidate seams / ADRs for M0-GATE (proposals only, not decided)
 
@@ -203,6 +259,10 @@ Schema validation command: `REPLOW_SPIKE_KEEP_DIR=/tmp/replow-m0-e2e go test -ru
   - Use a container-network trap runner like `nettrap`, whose result is a typed isolation receipt: runtime, version, image digest, network config and per-check outcome.
   - The replay preflight consumes that receipt. If it is missing or failed, the outcome is `ISOLATION_UNVERIFIED` and INCONCLUSIVE, with no SUT invocation.
   - The M0-GATE must name the qualified Linux runtime (for example Docker Engine on Linux, or Podman rootless) and the base image digest.
+- **S6 spike quarantine (proposal, not implemented):** the spike packages live in the root module, so production code could import them by accident. M0-GATE should choose one of:
+  - (a) A `make check` guard that fails if any production package depends on a spike package. A candidate check is `go list -deps ./cmd/... ./internal/... | grep '/spikes/'` returning nothing.
+  - (b) Move `spikes/` into a nested module that production code cannot import without a `replace` directive.
+  - (c) Delete `spikes/core` before M1-A starts, keeping only this evidence.
 
 ## Cleanup
 
@@ -210,6 +270,6 @@ Schema validation command: `REPLOW_SPIKE_KEEP_DIR=/tmp/replow-m0-e2e go test -ru
 - Test temporary directories are handled by `t.TempDir`.
 - No containers, networks or images were created.
 
-Independent review reference: pending (reviewer not yet assigned).
+Independent review reference: review round 1 (controller-relayed) returned changes-required on `6b3f266`. All 10 findings are addressed at `c894d0d`, and a re-review is pending.
 Human approval reference (human only): none.
 Residual risks / next task: the network trap must be executed by an authorized human or runner (strict M1 is blocked until then). The limitations above go to M0-GATE. `M0-GATE` depends on `M0-CORE-SPIKE` and `M0-ADAPTER-SPIKES`. It becomes eligible only after both are human-accepted, along with the still-unaccepted `M0-BOOTSTRAP`.

@@ -34,3 +34,4 @@
 
 - 2026-11-29: Docker CLI found at `/usr/local/bin/docker`. Invoking it was denied by the permission system, and the implementer brief forbids Docker. Podman, colima, lima, nerdctl and orb are absent. Experiment (d) is BLOCKED and cannot be run by this agent.
 - 2026-11-29: Slices 1–4 are green at `6b3f266`. The harness for slice 5 is written but not run. A `sanitize` package was added to keep the end-to-end test honest, because a body must be sanitized before it is stored. Results are in [the evidence file](../evidence/M0-CORE-SPIKE.md).
+- 2026-11-29: Review round 1 (changes-required on `6b3f266`) was handled in the same owned paths. Each code fix got a failing test or a mutation kill first. Fixes are at `c894d0d`. Finding 4 leaves one M0-GATE decision open: whether to add an explicit `rejected` coverage counter.
